@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Toss API 테스터 (GET)</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- 1. 인증 영역 (상단 고정) -->
+    <header class="auth">
+      <div class="auth-row">
+        <h1>Toss API 테스터 <span class="tag">GET 전용 · 로컬 도구</span></h1>
+        <div class="token-status" id="tokenStatus">
+          <span class="dot" id="tokenDot"></span>
+          <span id="tokenText">토큰 상태 확인 중…</span>
+          <button id="refreshTokenBtn" class="ghost" type="button">새로고침</button>
+        </div>
+      </div>
+      <div class="auth-row">
+        <div class="cred">
+          <input id="clientId" type="text" placeholder="client_id" autocomplete="off" spellcheck="false" />
+          <input id="clientSecret" type="password" placeholder="client_secret" autocomplete="off" spellcheck="false" />
+          <button id="saveCredBtn" type="button">자격증명 저장</button>
+          <span id="credMsg" class="muted"></span>
+        </div>
+        <div class="account">
+          <button id="loadAccountsBtn" class="ghost" type="button">계좌 불러오기</button>
+          <select id="accountSelect" title="needsAccount 엔드포인트에 X-Tossinvest-Account 로 사용">
+            <option value="">계좌 미선택</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- 2. 엔드포인트 영역 (좌) -->
+      <nav class="endpoints" id="endpointList" aria-label="엔드포인트 목록">
+        <p class="muted loading">레지스트리 로딩 중…</p>
+      </nav>
+
+      <!-- 3. 요청·응답 영역 (우) -->
+      <section class="panel">
+        <div id="formArea" class="form-area">
+          <p class="muted placeholder">왼쪽에서 엔드포인트를 선택하세요.</p>
+        </div>
+
+        <div id="resultArea" class="result-area" hidden>
+          <div class="history-tabs" id="historyTabs"></div>
+          <div id="resultBody"></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
