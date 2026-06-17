@@ -1,6 +1,6 @@
 // main.ts — 테스터 백엔드 부트스트랩 (api-tester.md#2,#5)
 // 127.0.0.1:TESTER_PORT 만 리슨하는 로컬 전용·무인증 개발 도구.
-// 자체 HTTP API(/tester/*)로 브라우저 UI 를 받치고, 토스 GET 호출은 proxy.executeCall 로 위임한다.
+// 자체 HTTP API(/tester/*)로 브라우저 UI 를 받치고, 토스 GET/POST 호출은 proxy.executeCall 로 위임한다.
 
 import express, { type Request, type Response } from 'express';
 import { readFileSync, existsSync } from 'node:fs';
@@ -25,7 +25,9 @@ function loadDotEnv(path: string): void {
     if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1);
     }
-    if (key && process.env[key] === undefined) process.env[key] = val;
+    // 셸에 빈 값으로 선언된 변수(예: TOSS_CLIENT_ID=)가 .env 값을 가리지 않도록 빈 문자열도 미설정으로 취급.
+    const existing = process.env[key];
+    if (key && (existing === undefined || existing === '')) process.env[key] = val;
   }
 }
 
@@ -104,7 +106,8 @@ app.get('/tester/accounts', async (_req: Request, res: Response) => {
   res.json({ accounts });
 });
 
-// 5) 핵심: 레지스트리 id 로 토스 GET 실행. Toss 가 에러를 줘도 그 내용을 200 으로 감싸 전달한다.
+// 5) 핵심: 레지스트리 id 로 토스 GET/POST 실행. Toss 가 에러를 줘도 그 내용을 200 으로 감싸 전달한다.
+//    input.dryRun=true 면 실제 전송 없이 "보낼 요청"만 구성해 돌려준다(주문 미리보기).
 app.post('/tester/call', async (req: Request, res: Response) => {
   const input = (req.body ?? {}) as CallRequestInput;
   if (!input.id) {

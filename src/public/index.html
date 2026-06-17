@@ -3,18 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Toss API 테스터 (GET)</title>
+    <title>Toss API 테스터</title>
     <link rel="stylesheet" href="style.css" />
+    <!-- 첫 페인트 전에 저장된 테마 적용(깜빡임 방지). 기본은 라이트. -->
+    <script>
+      try {
+        var t = localStorage.getItem('tester-theme');
+        if (t === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <!-- 1. 인증 영역 (상단 고정) -->
     <header class="auth">
       <div class="auth-row">
-        <h1>Toss API 테스터 <span class="tag">GET 전용 · 로컬 도구</span></h1>
+        <h1>Toss API 테스터 <span class="tag">로컬 도구 · 읽기/쓰기</span></h1>
         <div class="token-status" id="tokenStatus">
           <span class="dot" id="tokenDot"></span>
           <span id="tokenText">토큰 상태 확인 중…</span>
           <button id="refreshTokenBtn" class="ghost" type="button">새로고침</button>
+          <button id="themeToggle" class="ghost" type="button" title="라이트/다크 테마 전환" aria-label="테마 전환"></button>
         </div>
       </div>
       <div class="auth-row">
@@ -35,9 +43,20 @@
 
     <main>
       <!-- 2. 엔드포인트 영역 (좌) -->
-      <nav class="endpoints" id="endpointList" aria-label="엔드포인트 목록">
-        <p class="muted loading">레지스트리 로딩 중…</p>
-      </nav>
+      <div class="sidebar">
+        <div class="search-box">
+          <input
+            id="epSearch"
+            type="search"
+            placeholder="엔드포인트 검색  ( / )"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <nav class="endpoints" id="endpointList" aria-label="엔드포인트 목록">
+          <p class="muted loading">레지스트리 로딩 중…</p>
+        </nav>
+      </div>
 
       <!-- 3. 요청·응답 영역 (우) -->
       <section class="panel">
@@ -51,6 +70,26 @@
         </div>
       </section>
     </main>
+
+    <!-- 4. 주문(쓰기) 실제 전송 확인 모달 -->
+    <div id="confirmModal" class="modal-overlay" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="modal-head">
+          <span class="warn-ico">⚠</span>
+          <h3 id="confirmTitle">실제 주문을 전송합니다</h3>
+        </div>
+        <p class="modal-sub">아래 요청이 <b>실제로 체결</b>됩니다. 내용을 확인하세요.</p>
+        <div id="confirmSummary" class="confirm-summary"></div>
+        <div class="confirm-req">
+          <div class="block-title"><span>보낼 요청</span></div>
+          <pre id="confirmReq"></pre>
+        </div>
+        <div class="modal-actions">
+          <button id="confirmCancel" type="button" class="ghost">취소</button>
+          <button id="confirmSend" type="button" class="danger">실제 전송</button>
+        </div>
+      </div>
+    </div>
 
     <script src="app.js"></script>
   </body>

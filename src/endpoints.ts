@@ -1,9 +1,10 @@
-// endpoints.ts — 17개 GET 엔드포인트 레지스트리 (단일 소스)
+// endpoints.ts — 엔드포인트 레지스트리 (단일 소스): GET 17 + POST(주문 쓰기) 3
 // 설계: .fable-loop/design/api-tester.md#4
 // 근거 스펙: reference/openapi.json (파라미터 이름·필수여부·enum 은 스펙에서 직접 대조).
+//   POST 3종은 OpenAPI 3.1.0 v1.1.1 의 createOrder/modifyOrder/cancelOrder 에서 1:1 추출.
 //
 // 프런트 폼 자동 생성(public/app.js)과 백엔드 라우팅(proxy.ts)이 모두 이 배열만 읽는다.
-// 핸들러를 17벌 손으로 짜지 않는 이유: 문서·코드 명칭 불일치가 이 프로젝트 최다 실수이기 때문.
+// 핸들러를 손으로 짜지 않는 이유: 문서·코드 명칭 불일치가 이 프로젝트 최다 실수이기 때문.
 
 export type Category =
   | 'Account'
@@ -12,7 +13,8 @@ export type Category =
   | 'StockInfo'
   | 'MarketInfo'
   | 'OrderHistory'
-  | 'OrderInfo';
+  | 'OrderInfo'
+  | 'OrderWrite';
 
 export interface QueryParam {
   name: string;
@@ -31,15 +33,43 @@ export interface PathParam {
   note?: string;
 }
 
+/** POST 요청 바디 필드 (createOrder 등). */
+export interface BodyParam {
+  name: string;
+  /** 적용되는 variant 안에서의 필수 여부. */
+  required: boolean;
+  /** 'boolean' 이면 체크박스로 렌더, 그 외는 문자열 입력(스펙상 quantity/price 도 문자열). */
+  type?: 'string' | 'boolean';
+  enum?: string[];
+  example?: string;
+  note?: string;
+  /** oneOf 바디에서 이 필드가 속한 variant id 들. 생략 시 모든 variant 공통. */
+  variants?: string[];
+}
+
+/** oneOf 바디의 분기 선택지 (예: createOrder 의 수량기반/금액기반). */
+export interface BodyVariant {
+  id: string;
+  label: string;
+  note?: string;
+}
+
 export interface EndpointMeta {
   id: string;
   category: Category;
-  method: 'GET';
+  method: 'GET' | 'POST';
   /** {orderId}/{symbol} 같은 치환 토큰을 포함한 경로. */
   path: string;
   summary: string;
   query: QueryParam[];
   pathParams: PathParam[];
+  /** POST 바디 필드. GET 은 생략. 빈 배열이면 바디 없음({}) — cancelOrder. */
+  body?: BodyParam[];
+  /** oneOf 바디일 때 분기 선택 UI 를 띄울 라벨. */
+  bodyVariantLabel?: string;
+  bodyVariants?: BodyVariant[];
+  /** 쓰기(주문 생성/정정/취소). true 면 UI 가 dry-run·확인 모달·경고를 적용한다. */
+  write?: boolean;
   /** true 면 X-Tossinvest-Account 헤더(선택 계좌의 accountSeq)가 필요. */
   needsAccount: boolean;
   /** 표시용 rate limit 그룹 (테스터는 클라이언트측 rate limit 미적용 — api-tester.md#7). */
@@ -278,6 +308,71 @@ export const ENDPOINTS: EndpointMeta[] = [
     needsAccount: true,
     rateGroup: 'ORDER_INFO',
     note: 'openapi.json 상 쿼리 파라미터가 없다(헤더만 필요). api-tester.md#4 의 marketCountry? 는 스펙에 없어 제외 — 스펙이 우선(CLAUDE.local.md).',
+  },
+
+  // ---- Order (쓰기) — 실제 체결되는 POST. UI 는 dry-run 기본 + 확인 모달을 적용한다. ----
+  {
+    id: 'create-order',
+    category: 'OrderWrite',
+    method: 'POST',
+    path: '/api/v1/orders',
+    summary: '주문 생성 (매수/매도)',
+    query: [],
+    pathParams: [],
+    needsAccount: true,
+    write: true,
+    rateGroup: 'ORDER',
+    bodyVariantLabel: '주문 방식',
+    bodyVariants: [
+      { id: 'quantity', label: '수량 기반 (KR·US 공통)', note: 'quantity 로 주문 수량 지정. 정수만.' },
+      { id: 'amount', label: '금액 기반 (US MARKET 전용)', note: 'orderAmount(달러)로 지정. 정규장에만 가능, 소수점 체결.' },
+    ],
+    body: [
+      { name: 'symbol', required: true, example: SYMBOL, note: 'KRX 6자리 숫자 / US 영문 티커' },
+      { name: 'side', required: true, enum: ['BUY', 'SELL'], example: 'BUY', note: '주문 방향' },
+      { name: 'orderType', required: true, enum: ['LIMIT', 'MARKET'], example: 'LIMIT', variants: ['quantity'] },
+      { name: 'orderType', required: true, enum: ['MARKET'], example: 'MARKET', variants: ['amount'], note: '금액 기반은 MARKET 만 허용' },
+      { name: 'quantity', required: true, example: '1', variants: ['quantity'], note: '주 단위 정수. 소수점 주문은 금액 기반을 사용' },
+      { name: 'price', required: false, example: '70000', variants: ['quantity'], note: 'LIMIT 시 필수 · MARKET 시 전달 불가' },
+      { name: 'orderAmount', required: true, example: '100.5', variants: ['amount'], note: '주문 금액(달러). 체결 수량은 시장가에 따라 결정' },
+      { name: 'timeInForce', required: false, enum: ['', 'DAY', 'CLS'], example: '', variants: ['quantity'], note: '기본 DAY. LIMIT+CLS = LOC(종가 지정가)' },
+      { name: 'clientOrderId', required: false, example: '', note: '멱등성 키(선택). 같은 값으로 재요청 시 이전 주문 결과를 재반환' },
+      { name: 'confirmHighValueOrder', required: false, type: 'boolean', note: '1억원 이상 주문 시 true 필수 (아니면 400 confirm-high-value-required)' },
+    ],
+    note: '실제 체결되는 주문 생성. quantity 와 orderAmount 중 정확히 하나만 사용(위에서 방식 선택). 중복 방지를 위해 clientOrderId 권장.',
+  },
+  {
+    id: 'modify-order',
+    category: 'OrderWrite',
+    method: 'POST',
+    path: '/api/v1/orders/{orderId}/modify',
+    summary: '주문 정정 (가격/수량 변경)',
+    query: [],
+    pathParams: [{ name: 'orderId', example: '', note: 'create-order 응답의 orderId' }],
+    needsAccount: true,
+    write: true,
+    rateGroup: 'ORDER',
+    body: [
+      { name: 'orderType', required: true, enum: ['LIMIT', 'MARKET'], example: 'LIMIT', note: '변경할 호가 유형' },
+      { name: 'quantity', required: false, example: '', note: 'KR 필수 · US 전달 불가(전달 시 400 us-modify-quantity-not-supported). 양의 정수만' },
+      { name: 'price', required: false, example: '', note: 'LIMIT 시 필수. 변경할 가격' },
+      { name: 'confirmHighValueOrder', required: false, type: 'boolean', note: '1억원 이상 정정 시 true 필요' },
+    ],
+    note: '미체결 주문의 가격·수량을 정정. 이미 체결된 주문은 정정 불가.',
+  },
+  {
+    id: 'cancel-order',
+    category: 'OrderWrite',
+    method: 'POST',
+    path: '/api/v1/orders/{orderId}/cancel',
+    summary: '주문 취소',
+    query: [],
+    pathParams: [{ name: 'orderId', example: '', note: 'create-order 응답의 orderId' }],
+    needsAccount: true,
+    write: true,
+    rateGroup: 'ORDER',
+    body: [], // 바디 없음 — 빈 {} 전송
+    note: '미체결 주문을 취소. 이미 체결된 주문은 취소 불가. 요청 바디는 비어 있다({}).',
   },
 ];
 

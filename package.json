@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "토스증권 Open API GET 엔드포인트 로컬 테스터 (독립 실행형 개발 도구)",
+  "description": "토스증권 Open API 로컬 테스터 — GET(읽기) + POST(주문 쓰기, dry-run 기본). 독립 실행형 개발 도구",
   "scripts": {
     "start": "tsc -p tsconfig.json && node dist/main.js",
     "tester": "tsc -p tsconfig.json && node dist/main.js",
